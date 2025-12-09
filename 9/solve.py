@@ -14,15 +14,13 @@ n = len(data)
 def get_area(p1, p2):
   return (abs(p1[0] - p2[0]) + 1) * (abs(p1[1] - p2[1]) + 1)
 
+all_squares = sorted([ (get_area(data[i], data[j]), data[i], data[j])
+                       for i in range(n) for j in range(i+1, n) ])[::-1]
+
 #==============================================================================
 
 def part1():
-  max_area = 0
-  for i in range(n):
-    for j in range(i+1,n):
-      area = get_area(data[i], data[j])
-      if area > max_area: max_area = area
-  print('part 1:', max_area)
+  print('part 1:', all_squares[0][0])
 
 #==============================================================================
 
@@ -83,10 +81,6 @@ def lines_cross(p1, p2):
       if cross(((l, r[0]),(l, r[1])), e):
         return True
   return False
-
-all_squares = sorted([ (get_area(data[i], data[j]), data[i], data[j])
-                       for i in range(n) for j in range(i+1, n) ])[::-1]
-
 
 def part2():
   max_area, b1, b2 = all_squares[0]
