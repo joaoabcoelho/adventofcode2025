@@ -1,7 +1,7 @@
 import sys, heapq
 from functools import cache
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import minimize, linprog
 
 filename = "input.txt"
 if len(sys.argv)>1: filename = sys.argv[1]
@@ -41,46 +41,45 @@ def solve(line):
       min_press = min(sum(bits), min_press)
   return min_press
 
-min_found = 1e6
-
 def solve2(line):
-  global min_found
   min_found = 1e6
   b = get_jolt(line)
-  A = np.transpose(get_A(line))
-  n = len(b)
-  print(line)
-  steps = 0
-  goal = tuple([0]*n)
-  visited = {tuple(b): steps}
-  def min_length(x):
-    sol = np.linalg.lstsq(np.transpose(A), x[0], rcond=None)[0]
-    return x[1] + np.sum(sol**2)
-    return x[1] + max(x[0])
+  A = get_A(line)
+  bounds = [ (0, None) for _ in range(len(A[0])) ]
+  c = [1] * len(A[0])
+  def get_sol(bounds, n_try):
+    res = linprog(c, A_eq=A, b_eq=b, bounds=bounds)
+    if not res.success: return (sum(b), n_try, [], bounds)
+    return (res.fun, n_try, res.x, bounds)
+  def is_valid(x):
+    return sum(np.abs(x - np.round(x)))<1e-6
   pq = []
-  #max_steps = 0
-  for item in visited.items():
-    heapq.heappush(pq, (min_length(item), item))
-  while goal not in visited and steps<1e6:
-    _, here = heapq.heappop(pq)
-    #print(here)
-    for a in A:
-      t = tuple(np.array(here[0]) - a)
-      if min(t)<0: continue
-      if t in visited: continue
-      visited[t] = here[1] + 1
-      item = (t, visited[t])
-      #if item[1]>max_steps:
-      #  print(item)
-      #  max_steps = item[1]
-      heapq.heappush(pq, (min_length(item), item))
-    steps += 1
-    #print(f'Heap length: {len(pq)}')
-  print(f'Visited {len(visited)} places')
-  return visited.get(goal)
+  heapq.heappush(pq, get_sol(bounds, 0))
+  min_val = sum(b)
+  min_x = []
+  n_try = 0
+  while pq and n_try<1000:
+    n_try += 1
+    val, tie, x, bounds = heapq.heappop(pq)
+    if val>=min_val: continue
+    if is_valid(x):
+      min_val = val
+      min_x = np.round(x).astype(int)
+      continue
 
-for d in data: print(solve2(d))
-exit()
+    for i,xi in enumerate(x):
+      if abs(xi - np.round(xi)) > 1e-6:
+        bup = np.array(bounds)
+        bup[i] = (np.ceil(xi), bup[i][1])
+        bdn = np.array(bounds)
+        bdn[i] = (bdn[i][0], np.floor(xi))
+        sup = get_sol(bup, n_try)
+        sdn = get_sol(bdn, n_try+0.5)
+        if sup[0]<min_val: heapq.heappush(pq, sup)
+        if sdn[0]<min_val: heapq.heappush(pq, sdn)
+        break
+
+  return int(np.round(min_val))
 
 #==============================================================================
 
